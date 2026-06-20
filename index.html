@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Ruleta de Gabriela</title>
+    <!-- Importamos Vue.js -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            text-align: center;
+        }
+        .container {
+            background-color: #34495e;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+        .controls {
+            margin-bottom: 20px;
+        }
+        select, input, button {
+            padding: 10px;
+            margin: 5px;
+            border-radius: 5px;
+            border: none;
+            font-size: 16px;
+        }
+        select, input {
+            width: calc(100% - 22px);
+            margin-bottom: 15px;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+        .input-group input {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        button {
+            background-color: #e74c3c;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+        button:hover {
+            background-color: #c0392b;
+        }
+        .roulette-container {
+            position: relative;
+            margin: 20px auto;
+            width: 300px;
+            height: 300px;
+        }
+        canvas {
+            border-radius: 50%;
+            transition: transform 4s cubic-bezier(0.17, 0.67, 0.1, 1);
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+        }
+        .pointer {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0; 
+            height: 0; 
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 20px solid #e74c3c;
+            z-index: 10;
+        }
+        .result {
+            font-size: 24px;
+            font-weight: bold;
+            margin-top: 20px;
+            color: #f1c40f;
+            min-height: 35px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div class="container">
+        <h2>¿Qué comemos hoy? ❤️</h2>
+        
+        <div class="controls">
+            <!-- Combo Box para seleccionar el horario -->
+            <select v-model="horarioSeleccionado" @change="dibujarRuleta">
+                <option value="mañana">Mañana</option>
+                <option value="tarde">Tarde</option>
+                <option value="noche">Noche</option>
+            </select>
+
+            <!-- Input y Botón para agregar nueva comida -->
+            <div class="input-group">
+                <input type="text" v-model="nuevaComida" placeholder="¿Se te antojó algo más?" @keyup.enter="agregarComida">
+                <button @click="agregarComida">+</button>
+            </div>
+        </div>
+
+        <!-- Contenedor de la Ruleta -->
+        <div class="roulette-container">
+            <div class="pointer"></div>
+            <!-- El canvas girará basado en la variable rotacionActual -->
+            <canvas ref="ruletaCanvas" width="300" height="300" :style="{ transform: 'rotate(' + rotacionActual + 'deg)' }"></canvas>
+        </div>
+
+        <button @click="girarRuleta" :disabled="girando" style="width: 100%; padding: 15px; font-size: 18px;">
+            ¡GIRAR RULETA!
+        </button>
+
+        <div class="result">
+            {{ resultadoGanador }}
+        </div>
+    </div>
+</div>
+
+<script>
+    const { createApp, ref, onMounted, watch } = Vue;
+
+    createApp({
+        setup() {
+            const horarioSeleccionado = ref('noche');
+            const nuevaComida = ref('');
+            const rotacionActual = ref(0);
+            const girando = ref(false);
+            const resultadoGanador = ref('');
+            const ruletaCanvas = ref(null);
+
+            // Datos iniciales
+            const menus = ref({
+                mañana: ['Ceviche', 'Encebollado', 'Bolón', 'Tigrillo'],
+                tarde: ['Helado', 'Waffle', 'Greenfrost', 'Doriloco'],
+                noche: ['Chifa', 'Arepa', 'Burrito', 'Sánduche', 'Hamburguesa']
+            });
+
+            // Paleta de colores para los fragmentos
+            const colores = ['#1abc9c', '#3498db', '#9b59b6', '#f1c40f', '#e67e22', '#e74c3c', '#16a085', '#2980b9'];
+
+            const dibujarRuleta = () => {
+                const canvas = ruletaCanvas.value;
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                const opciones = menus.value[horarioSeleccionado.value];
+                const cantidad = opciones.length;
+                const arco = 2 * Math.PI / cantidad;
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                for (let i = 0; i < cantidad; i++) {
+                    ctx.beginPath();
+                    ctx.fillStyle = colores[i % colores.length];
+                    ctx.moveTo(150, 150);
+                    ctx.arc(150, 150, 150, i * arco, (i + 1) * arco);
+                    ctx.lineTo(150, 150);
+                    ctx.fill();
+
+                    // Dibujar el texto
+                    ctx.save();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 16px Arial';
+                    ctx.translate(150, 150);
+                    ctx.rotate(i * arco + arco / 2);
+                    ctx.textAlign = 'right';
+                    ctx.fillText(opciones[i], 140, 5);
+                    ctx.restore();
+                }
+            };
+
+            const agregarComida = () => {
+                if (nuevaComida.value.trim() !== '') {
+                    menus.value[horarioSeleccionado.value].push(nuevaComida.value.trim());
+                    nuevaComida.value = '';
+                    dibujarRuleta();
+                    resultadoGanador.value = ''; // Limpiar el resultado anterior
+                }
+            };
+
+            const girarRuleta = () => {
+                if (girando.value) return;
+                
+                girando.value = true;
+                resultadoGanador.value = 'Pensando... 🤔';
+                
+                // Calcular un giro aleatorio (entre 5 y 10 vueltas completas extra + un ángulo aleatorio)
+                const opciones = menus.value[horarioSeleccionado.value];
+                const cantidad = opciones.length;
+                const anguloPorOpcion = 360 / cantidad;
+                
+                const vueltasExtra = Math.floor(Math.random() * 5) + 5;
+                const gradosAleatorios = Math.floor(Math.random() * 360);
+                
+                // Sumamos la rotación actual para que no se reinicie bruscamente
+                rotacionActual.value += (vueltasExtra * 360) + gradosAleatorios;
+
+                // Calcular quién gana según el ángulo final
+                // Se ajusta por el desfase de 90 grados (el puntero está arriba)
+                setTimeout(() => {
+                    const rotacionFinalMod = rotacionActual.value % 360;
+                    // El Canvas dibuja desde la derecha (0 grados). El puntero está arriba (-90 grados o 270 grados).
+                    // Esta fórmula ajusta la rotación invertida para saber qué porción quedó arriba.
+                    let indiceGanador = Math.floor((360 - rotacionFinalMod + 270) % 360 / anguloPorOpcion);
+                    
+                    resultadoGanador.value = '¡Hoy toca ' + opciones[indiceGanador] + '! 🎉';
+                    girando.value = false;
+                }, 4000); // 4 segundos coincide con la transición en CSS
+            };
+
+            onMounted(() => {
+                dibujarRuleta();
+            });
+
+            // Redibujar si cambia el arreglo (por ejemplo, si agregamos elementos)
+            watch(() => menus.value[horarioSeleccionado.value].length, () => {
+                dibujarRuleta();
+            });
+
+            return {
+                horarioSeleccionado,
+                nuevaComida,
+                rotacionActual,
+                girando,
+                resultadoGanador,
+                menus,
+                ruletaCanvas,
+                dibujarRuleta,
+                agregarComida,
+                girarRuleta
+            };
+        }
+    }).mount('#app');
+</script>
+
+</body>
+</html>
